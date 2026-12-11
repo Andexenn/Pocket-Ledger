@@ -10,10 +10,10 @@ No frontend. No Chart.js. No CORS. No one-endpoint-per-lab.
 
 ## State
 
-Issues #1-#5 are implemented: CMake/presets, `domain`, `store` with
+Issues #1-#6 are implemented: CMake/presets, `domain`, `store` with
 `InstrumentedStore`, `LedgerService`, `Aggregator`, `HashTable`,
-`TransactionIndex`, instrumentation/concurrency modules, the GoogleTest suite,
-and the map/hash/thread benchmark rows. The HTTP, SQLite, and Asio adapters are
+`TransactionIndex`, instrumentation/concurrency modules, full concept test
+coverage, and the benchmark table. The HTTP, SQLite, and Asio adapters are
 specified in README §3 but are not implemented yet. `src/` exists; keep it
 matching the structure in README §11.
 

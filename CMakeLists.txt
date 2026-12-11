@@ -126,6 +126,7 @@ if(BUILD_TESTS)
     add_executable(pocketledger_tests
         tests/test_aggregator.cpp
         tests/test_concepts.cpp
+        tests/test_concepts_extra.cpp
         tests/test_concurrency.cpp
         tests/test_core.cpp
         tests/test_hash_table.cpp

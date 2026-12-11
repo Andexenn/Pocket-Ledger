@@ -7,6 +7,7 @@
 #include <iostream>
 #include <limits>
 #include <map>
+#include <memory>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -133,6 +134,26 @@ int main() {
         checksum += static_cast<std::size_t>(future.get());
     });
 
+    const double vectorMicros = bestMicros([&checksum] {
+        std::vector<int> values;
+        for (int i = 0; i < 100000; ++i) {
+            values.push_back(i);
+        }
+        checksum += values.capacity();
+    });
+    const double uniqueMicros = bestMicros([&checksum] {
+        for (int i = 0; i < 100000; ++i) {
+            auto value = std::make_unique<int>(i);
+            checksum += static_cast<std::size_t>(*value);
+        }
+    });
+    const double sharedMicros = bestMicros([&checksum] {
+        for (int i = 0; i < 100000; ++i) {
+            auto value = std::make_shared<int>(i);
+            checksum += static_cast<std::size_t>(*value);
+        }
+    });
+
     printRow("map vs unordered_map",
              "map / " + std::to_string(kTransactions) + " tx", mapMicros, "us");
     printRow("map vs unordered_map",
@@ -144,6 +165,15 @@ int main() {
              "us");
     printRow("thread vs async", "thread / 1000000 ops", threadMicros, "us");
     printRow("thread vs async", "async / 1000000 ops", asyncMicros, "us");
+    printRow("vector growth", "100000 push_backs", vectorMicros, "us");
+    printRow("make_unique vs make_shared", "make_unique / 100000", uniqueMicros,
+             "us");
+    printRow("make_unique vs make_shared", "make_shared / 100000", sharedMicros,
+             "us");
+
+    std::cout << "no metric: Concept01 C++ vs C, Concept02 pointer vs reference, "
+                 "Concept03 virtual dispatch, Concept04 lambda capture, "
+                 "Concept05 leak counting, Concept07 ctor/dtor order\n";
     std::cout << "checksum " << checksum << '\n';
     return 0;
 }
