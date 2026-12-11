@@ -79,6 +79,16 @@ target_include_directories(pocketledger_core
         $<INSTALL_INTERFACE:include>
 )
 
+add_library(pocketledger_sip STATIC
+    src/sip/message.cpp
+)
+target_link_libraries(pocketledger_sip PUBLIC pocketledger_core)
+target_include_directories(pocketledger_sip
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:include>
+)
+
 if(BUILD_HTTP)
     find_package(Drogon QUIET)
     if(Drogon_FOUND)
@@ -169,6 +179,16 @@ if(BUILD_TESTS)
     if(BUILD_TESTING)
         include(GoogleTest)
         gtest_discover_tests(pocketledger_tests)
+    endif()
+
+    add_executable(pocketledger_sip_tests tests/test_sip.cpp)
+    target_link_libraries(pocketledger_sip_tests
+        PRIVATE
+            pocketledger_sip
+            GTest::gtest_main
+    )
+    if(BUILD_TESTING)
+        gtest_discover_tests(pocketledger_sip_tests)
     endif()
 endif()
 

@@ -10,10 +10,10 @@ No frontend. No Chart.js. No CORS. No one-endpoint-per-lab.
 
 ## State
 
-Issues #1-#8 are implemented: core concepts through the benchmark table, plus
-the Drogon HTTP foundation with all four routes and the curl acceptance script.
-The SQLite and Asio adapters are specified in README §3 but are not implemented
-yet. `src/` exists; keep it matching the structure in README §11.
+Issues #1-#9 are implemented: core concepts through the benchmark table, the
+Drogon HTTP API, and the socket-free SIP parser/framer. The SQLite adapter and
+Asio server are specified in README §3 but are not implemented yet. `src/`
+exists; keep it matching the structure in README §11.
 
 ## Gate
 
