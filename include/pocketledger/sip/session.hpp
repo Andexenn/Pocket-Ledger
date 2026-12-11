@@ -25,6 +25,8 @@ std::string_view to_string(State state) noexcept;
 struct Response {
     int status = 0;
     std::string reason;
+    std::string callId;
+    std::string fromTag;
     std::string toTag;
     std::string body;
 };

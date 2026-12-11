@@ -3,3 +3,4 @@ compile_commands.json
 *.db
 *.db-shm
 *.db-wal
+__pycache__/

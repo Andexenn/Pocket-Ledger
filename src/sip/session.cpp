@@ -83,6 +83,8 @@ Response SessionManager::response(int status, std::string reason,
     Response response;
     response.status = status;
     response.reason = std::move(reason);
+    response.callId = session.dialog.callId;
+    response.fromTag = session.dialog.fromTag;
     response.toTag = status == 100 ? "" : session.dialog.toTag;
     response.body = std::move(body);
     return response;

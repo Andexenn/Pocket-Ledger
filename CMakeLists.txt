@@ -131,7 +131,20 @@ endif()
 if(BUILD_NET)
     find_package(Boost QUIET CONFIG)
     if(Boost_FOUND)
-        message(STATUS "Boost found; pocketledger_asio lands in session 4")
+        add_executable(pocketledger_asio
+            src/net/sip_main.cpp
+            src/net/sip_server.cpp
+        )
+        target_link_libraries(pocketledger_asio
+            PRIVATE
+                pocketledger_sip
+                Threads::Threads
+        )
+        if(TARGET Boost::asio)
+            target_link_libraries(pocketledger_asio PRIVATE Boost::asio)
+        elseif(TARGET Boost::boost)
+            target_link_libraries(pocketledger_asio PRIVATE Boost::boost)
+        endif()
     else()
         message(STATUS "Boost not found; skipping pocketledger_asio")
     endif()
