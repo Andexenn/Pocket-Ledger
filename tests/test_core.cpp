@@ -139,6 +139,10 @@ TEST(LedgerService, RecordsAndFiltersTransactions) {
         service->record(NewTransaction{account.id, "  ", Money::fromCents(-1), 0,
                                        {}}),
         ErrorCode::InvalidState);
+    expectError(
+        service->record(NewTransaction{account.id, "food",
+                                       Money::fromCents(-20000), 0, {}}),
+        ErrorCode::InsufficientFunds);
 }
 
 TEST(LedgerService, DiscardReversesTheBalance) {
@@ -230,7 +234,7 @@ TEST(LedgerService, SummarisesByCategoryAndMonth) {
     auto service = makeService(store);
 
     const Account account = requireOk(
-        service->openAccount(NewAccount{"Cash", Money::fromCents(0)}),
+        service->openAccount(NewAccount{"Cash", Money::fromCents(10000)}),
         "openAccount");
     requireOk(service->record(NewTransaction{account.id, "salary",
                                              Money::fromCents(5000), 1000000000,

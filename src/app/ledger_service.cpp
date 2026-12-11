@@ -128,6 +128,12 @@ Result<Transaction> LedgerService::record(const NewTransaction& transaction) {
                               transaction.timestamp == 0 ? nowSeconds()
                                                          : transaction.timestamp,
                               transaction.note};
+    if (created.amount < Money{} &&
+        account->balance + created.amount < Money{}) {
+        return makeError(ErrorCode::InsufficientFunds,
+                         "insufficient funds in account: " +
+                             transaction.accountId);
+    }
     account->balance += created.amount;
     accounts_->save(*account);
     transactions_->insert(created);

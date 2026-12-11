@@ -104,9 +104,66 @@ class AccountController : public drogon::HttpController<AccountController> {
                 callback(http::envelope::error(request, *error));
                 return;
             }
-            callback(
-                http::envelope::ok(request, http::codec::toJson(
-                                                std::get<Account>(result))));
+
+            Json::Value data =
+                http::codec::toJson(std::get<Account>(result));
+            TransactionFilter filter;
+            filter.accountId = id;
+            Json::Value rows(Json::arrayValue);
+            for (const auto& transaction :
+                 plugin->service().transactions(filter)) {
+                rows.append(http::codec::toJson(transaction));
+            }
+            data["transactions"] = std::move(rows);
+            callback(http::envelope::ok(request, std::move(data)));
+        } catch (const std::exception& error) {
+            callback(http::envelope::error(request, storageError(error)));
+        }
+    }
+};
+
+class TransactionController
+    : public drogon::HttpController<TransactionController> {
+  public:
+    METHOD_LIST_BEGIN
+    ADD_METHOD_TO(TransactionController::create, "/api/transactions", Post);
+    METHOD_LIST_END
+
+    void create(const HttpRequestPtr& request,
+                std::function<void(const HttpResponsePtr&)>&& callback) {
+        try {
+            const auto body = request->getJsonObject();
+            if (!body) {
+                callback(http::envelope::error(
+                    request,
+                    Error{ErrorCode::InvalidState,
+                          "request body must be a JSON object"}));
+                return;
+            }
+
+            auto parsed = http::codec::parseNewTransaction(*body);
+            if (const auto* error = std::get_if<Error>(&parsed)) {
+                callback(http::envelope::error(request, *error));
+                return;
+            }
+
+            auto* plugin = app().getPlugin<LedgerPlugin>();
+            if (!plugin) {
+                callback(http::envelope::error(
+                    request, Error{ErrorCode::StorageFailure,
+                                   "LedgerPlugin is unavailable"}));
+                return;
+            }
+
+            auto result = plugin->service().record(
+                std::get<NewTransaction>(std::move(parsed)));
+            if (const auto* error = std::get_if<Error>(&result)) {
+                callback(http::envelope::error(request, *error));
+                return;
+            }
+            callback(http::envelope::ok(
+                request, http::codec::toJson(std::get<Transaction>(result)),
+                k201Created));
         } catch (const std::exception& error) {
             callback(http::envelope::error(request, storageError(error)));
         }

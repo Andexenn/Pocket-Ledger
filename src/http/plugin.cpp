@@ -80,6 +80,7 @@ void registerHttpAdvice() {
             (*json)["meta"]["requestId"] = id;
             (*json)["meta"]["elapsedUs"] = static_cast<Json::Int64>(elapsed);
             response->setBody(json->toStyledString());
+            LOG_INFO << "requestId=" << id << " elapsedUs=" << elapsed;
         });
 }
 
