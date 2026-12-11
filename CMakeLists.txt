@@ -62,7 +62,9 @@ endif()
 
 add_library(pocketledger_core STATIC
     src/app/ledger_service.cpp
+    src/concurrency/concurrency.cpp
     src/core/aggregator.cpp
+    src/core/instrumentation.cpp
     src/core/transaction_index.cpp
     src/store/store.cpp
 )
@@ -124,8 +126,10 @@ if(BUILD_TESTS)
     add_executable(pocketledger_tests
         tests/test_aggregator.cpp
         tests/test_concepts.cpp
+        tests/test_concurrency.cpp
         tests/test_core.cpp
         tests/test_hash_table.cpp
+        tests/test_instrumentation.cpp
     )
     target_link_libraries(pocketledger_tests
         PRIVATE

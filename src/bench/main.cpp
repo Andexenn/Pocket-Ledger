@@ -1,11 +1,14 @@
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
+#include <future>
 #include <iomanip>
 #include <iostream>
 #include <limits>
 #include <map>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <vector>
 
@@ -111,6 +114,25 @@ int main() {
         checksum += found;
     });
 
+    const auto workload = [] {
+        std::int64_t total = 0;
+        for (std::int64_t i = 0; i < 1000000; ++i) {
+            total += i % 7;
+        }
+        return total;
+    };
+
+    const double threadMicros = bestMicros([&workload, &checksum] {
+        std::int64_t result = 0;
+        std::thread worker([&workload, &result] { result = workload(); });
+        worker.join();
+        checksum += static_cast<std::size_t>(result);
+    });
+    const double asyncMicros = bestMicros([&workload, &checksum] {
+        auto future = std::async(std::launch::async, workload);
+        checksum += static_cast<std::size_t>(future.get());
+    });
+
     printRow("map vs unordered_map",
              "map / " + std::to_string(kTransactions) + " tx", mapMicros, "us");
     printRow("map vs unordered_map",
@@ -120,6 +142,8 @@ int main() {
              std::to_string(kTransactions) + " inserts", insertMicros, "us");
     printRow("hash find", std::to_string(kTransactions) + " finds", findMicros,
              "us");
+    printRow("thread vs async", "thread / 1000000 ops", threadMicros, "us");
+    printRow("thread vs async", "async / 1000000 ops", asyncMicros, "us");
     std::cout << "checksum " << checksum << '\n';
     return 0;
 }
