@@ -5,6 +5,10 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 BIN=${BIN:-"$ROOT/build/release/pocketledger_asio"}
 TCP_PORT=${TCP_PORT:-5070}
 UDP_PORT=${UDP_PORT:-5071}
+RING_DELAY=${RING_DELAY:-100}
+TIMEOUT=${TIMEOUT:-5}
+LINGER=${LINGER:-2}
+CONN_IDLE=${CONN_IDLE:-3}
 SERVER_LOG=$(mktemp -t pocketledger-sip.XXXXXX)
 SERVER_PID=
 
@@ -22,7 +26,8 @@ start_server() {
         exit 1
     fi
     "$BIN" --tcp-port "$TCP_PORT" --udp-port "$UDP_PORT" \
-        --timeout 5 --linger 2 --conn-idle 3 --ring-delay 100 --threads 2 \
+        --timeout "$TIMEOUT" --linger "$LINGER" --conn-idle "$CONN_IDLE" \
+        --ring-delay "$RING_DELAY" --threads 2 \
         >"$SERVER_LOG" 2>&1 &
     SERVER_PID=$!
     trap stop_server EXIT

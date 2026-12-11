@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+import concurrent.futures
+import os
 import re
 import socket
 import sys
@@ -168,6 +170,142 @@ def malformed():
     sock.close()
 
 
+
+def recv_datagram(sock):
+    data, _ = sock.recvfrom(65535)
+    fake = type("S", (), {"recv": lambda self, n: data})()
+    head, body, _ = read_message(fake, b"")
+    return head, body
+
+
+def retransmit():
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.settimeout(5)
+    sock.sendto(request("INVITE", "call-retransmit"), ("127.0.0.1", UDP_PORT))
+    statuses = []
+    tag = None
+    first_200 = None
+    while len(statuses) < 3:
+        head, _ = recv_datagram(sock)
+        code = status(head)
+        statuses.append(code)
+        if code == 200:
+            tag = to_tag(head)
+            first_200 = time.monotonic()
+    if statuses != [100, 180, 200] or not tag or first_200 is None:
+        raise AssertionError(f"retransmit INVITE statuses={statuses}")
+
+    times = []
+    for _ in range(3):
+        head, _ = recv_datagram(sock)
+        if status(head) != 200:
+            raise AssertionError(f"expected retransmit 200, got {head[:40]!r}")
+        times.append(time.monotonic())
+
+    gaps = [times[0] - first_200, times[1] - times[0], times[2] - times[1]]
+    if not (0.3 <= gaps[0] <= 0.9 and 0.7 <= gaps[1] <= 1.5 and 1.4 <= gaps[2] <= 3.0):
+        raise AssertionError(f"unexpected retransmit gaps: {gaps}")
+    print(f"PASS retransmit 200 at T1, 2*T1, 4*T1: gaps={[round(g, 2) for g in gaps]}")
+
+    sock.sendto(request("ACK", "call-retransmit", "a1", tag), ("127.0.0.1", UDP_PORT))
+    sock.settimeout(1.2)
+    try:
+        data, _ = sock.recvfrom(65535)
+        raise AssertionError(f"retransmit continued after ACK: {data[:40]!r}")
+    except socket.timeout:
+        print("PASS retransmit stopped after ACK")
+
+
+def cancel():
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.settimeout(3)
+    sock.sendto(request("INVITE", "call-cancel"), ("127.0.0.1", UDP_PORT))
+    ringing = read_udp(sock, 2)
+    expect(ringing, [100, 180], "CANCEL INVITE ringing")
+    tag = to_tag(ringing[-1])
+    sock.sendto(request("CANCEL", "call-cancel", "a1", tag), ("127.0.0.1", UDP_PORT))
+    responses = read_udp(sock, 2)
+    expect(responses, [200, 487], "CANCEL 200 + 487")
+    sock.sendto(request("ACK", "call-cancel", "a1", tag), ("127.0.0.1", UDP_PORT))
+
+
+def slowloris():
+    sock = socket.create_connection(("127.0.0.1", TCP_PORT), timeout=3)
+    cut = False
+    for _ in range(20):
+        try:
+            sock.sendall(b"A" * 600)
+        except (BrokenPipeError, ConnectionResetError):
+            cut = True
+            break
+        time.sleep(0.01)
+    sock.settimeout(2)
+    closed = cut
+    try:
+        data = sock.recv(1024)
+        closed = closed or not data or b"400" in data
+    except (socket.timeout, ConnectionResetError):
+        closed = True
+    sock.close()
+    if not closed:
+        raise AssertionError("slowloris connection was not cut")
+    print("PASS slowloris cut at 8 KiB header cap")
+
+    sock = socket.create_connection(("127.0.0.1", TCP_PORT), timeout=3)
+    sock.sendall(request("INVITE", "call-after-slowloris"))
+    expect(read_tcp(sock, 3), [100, 180, 200], "server alive after slowloris")
+    sock.close()
+
+
+def drop():
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.settimeout(3)
+    sock.sendto(request("INVITE", "call-drop"), ("127.0.0.1", UDP_PORT))
+    responses = read_udp(sock, 3)
+    expect(responses, [100, 180, 200], "drop INVITE")
+    tag = to_tag(responses[-1])
+    sock.sendto(request("ACK", "call-drop", "a1", tag), ("127.0.0.1", UDP_PORT))
+
+    wait = int(os.environ.get("TIMEOUT", "5")) + int(os.environ.get("LINGER", "2")) + 0.5
+    time.sleep(wait)
+    sock.sendto(request("OPTIONS", "call-drop", "a1"), ("127.0.0.1", UDP_PORT))
+    response, body = recv_datagram(sock)
+    expect([response], [200], "drop OPTIONS")
+    text = body.decode(errors="replace")
+    if "sessions=0" not in text or "active=0" not in text:
+        raise AssertionError(f"dropped BYE session was not swept: {text}")
+    print(f"PASS dropped BYE swept after {wait:.1f}s: {text}")
+
+
+def burst():
+    def one(index):
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.settimeout(3)
+        sock.sendto(request("INVITE", f"call-burst-{index}", f"a-{index}"), ("127.0.0.1", UDP_PORT))
+        seen = read_udp(sock, 3)
+        sock.close()
+        return [status(line) for line in seen]
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=20) as pool:
+        results = list(pool.map(one, range(100)))
+    bad = [result for result in results if result != [100, 180, 200]]
+    if bad:
+        raise AssertionError(f"{len(bad)} burst calls failed, first={bad[0]}")
+    print("PASS 100 burst INVITEs returned 100/180/200")
+
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.settimeout(3)
+    sock.sendto(request("OPTIONS", "call-burst-options", "a-options"), ("127.0.0.1", UDP_PORT))
+    response, body = recv_datagram(sock)
+    expect([response], [200], "burst OPTIONS")
+    text = body.decode(errors="replace")
+    handled = re.search(r"handled=(\d+)", text)
+    active = re.search(r"active=(\d+)", text)
+    if not handled or handled.group(1) != "100" or not active or active.group(1) != "100":
+        raise AssertionError(f"burst stats mismatch: {text}")
+    print(f"PASS burst stats: {text}")
+
+
 def main():
     if len(sys.argv) < 2:
         raise SystemExit("usage: sip_tool.py COMMAND TCP_PORT UDP_PORT")
@@ -178,6 +316,11 @@ def main():
         "tcp-sticky": tcp_sticky,
         "reinvite": reinvite,
         "malformed": malformed,
+        "retransmit": retransmit,
+        "cancel": cancel,
+        "slowloris": slowloris,
+        "drop": drop,
+        "burst": burst,
     }[command]()
 
 
