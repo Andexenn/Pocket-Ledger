@@ -10,10 +10,10 @@ No frontend. No Chart.js. No CORS. No one-endpoint-per-lab.
 
 ## State
 
-Issues #1-#11 are implemented: core concepts, benchmark table, HTTP API, SIP
-parser/state machine, and the Boost.Asio TCP/UDP server. The SQLite adapter is
-specified in README §3 but is not implemented yet. `src/` exists; keep it
-matching the structure in README §11.
+Issues #1-#12 are implemented: core concepts, benchmark table, HTTP API, SIP
+parser/state machine, Boost.Asio TCP/UDP server, and the first five SIP
+acceptance scripts. The SQLite adapter is specified in README §3 but is not
+implemented yet.
 
 ## Gate
 
