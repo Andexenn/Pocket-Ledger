@@ -81,6 +81,7 @@ target_include_directories(pocketledger_core
 
 add_library(pocketledger_sip STATIC
     src/sip/message.cpp
+    src/sip/session.cpp
 )
 target_link_libraries(pocketledger_sip PUBLIC pocketledger_core)
 target_include_directories(pocketledger_sip
@@ -181,7 +182,10 @@ if(BUILD_TESTS)
         gtest_discover_tests(pocketledger_tests)
     endif()
 
-    add_executable(pocketledger_sip_tests tests/test_sip.cpp)
+    add_executable(pocketledger_sip_tests
+        tests/test_sip.cpp
+        tests/test_sip_session.cpp
+    )
     target_link_libraries(pocketledger_sip_tests
         PRIVATE
             pocketledger_sip

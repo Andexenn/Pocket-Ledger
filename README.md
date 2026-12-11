@@ -610,7 +610,8 @@ PocketLedger/
 │            sip_malformed.sh,sip_slowloris.sh,sip_drop.sh,sip_burst.sh}
 ├── tests/{test_aggregator.cpp,test_concepts.cpp,test_concepts_extra.cpp,
 │           test_concurrency.cpp,test_core.cpp,test_hash_table.cpp,
-│           test_instrumentation.cpp,test_sip.cpp,test_sqlite.cpp}
+│           test_instrumentation.cpp,test_sip.cpp,test_sip_session.cpp,
+│           test_sqlite.cpp}
 ├── .github/workflows/ci.yml
 ├── DEBUGGING.md
 └── ASIO_NOTES.md
