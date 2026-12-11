@@ -1,0 +1,152 @@
+cmake_minimum_required(VERSION 3.20)
+
+project(PocketLedger
+    VERSION 0.1.0
+    DESCRIPTION "C++17 ledger core with optional HTTP, SQLite and SIP adapters"
+    LANGUAGES CXX
+)
+
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+option(BUILD_HTTP "Build the Drogon HTTP adapter when available" ON)
+option(BUILD_NET "Build the Boost.Asio Mini-SIP server when available" ON)
+option(BUILD_SQLITE "Build the SQLite3 store when available" ON)
+option(BUILD_TESTS "Build the unit test executables" ON)
+option(BUILD_BENCH "Build the benchmark executable" ON)
+option(ENABLE_ASAN "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(ENABLE_TSAN "Enable ThreadSanitizer" OFF)
+
+find_package(Threads REQUIRED)
+
+add_library(pocketledger_options INTERFACE)
+target_compile_features(pocketledger_options INTERFACE cxx_std_17)
+
+if(MSVC)
+    target_compile_options(pocketledger_options INTERFACE /W4 /permissive-)
+else()
+    target_compile_options(pocketledger_options INTERFACE
+        -Wall
+        -Wextra
+        -Wpedantic
+        -Wconversion
+        -Wshadow
+    )
+endif()
+
+if(ENABLE_ASAN AND ENABLE_TSAN)
+    message(FATAL_ERROR "ENABLE_ASAN and ENABLE_TSAN are mutually exclusive")
+endif()
+
+set(POCKETLEDGER_SANITIZERS)
+if(ENABLE_ASAN)
+    list(APPEND POCKETLEDGER_SANITIZERS address undefined)
+endif()
+if(ENABLE_TSAN)
+    list(APPEND POCKETLEDGER_SANITIZERS thread)
+endif()
+
+if(POCKETLEDGER_SANITIZERS)
+    if(MSVC)
+        message(STATUS "Sanitizer presets are configured for GCC/Clang only")
+    else()
+        string(JOIN "," POCKETLEDGER_SANITIZER_FLAGS ${POCKETLEDGER_SANITIZERS})
+        target_compile_options(pocketledger_options INTERFACE
+            -fsanitize=${POCKETLEDGER_SANITIZER_FLAGS}
+            -fno-omit-frame-pointer
+        )
+        target_link_options(pocketledger_options INTERFACE
+            -fsanitize=${POCKETLEDGER_SANITIZER_FLAGS}
+        )
+    endif()
+endif()
+
+add_library(pocketledger_core STATIC
+    src/app/ledger_service.cpp
+    src/store/store.cpp
+)
+target_link_libraries(pocketledger_core
+    PUBLIC
+        pocketledger_options
+        Threads::Threads
+)
+target_include_directories(pocketledger_core
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:include>
+)
+
+if(BUILD_HTTP)
+    find_package(Drogon QUIET)
+    if(Drogon_FOUND)
+        message(STATUS "Drogon found; pocketledger_http lands in session 3")
+    else()
+        message(STATUS "Drogon not found; skipping pocketledger_http")
+    endif()
+endif()
+
+if(BUILD_NET)
+    find_package(Boost QUIET CONFIG)
+    if(Boost_FOUND)
+        message(STATUS "Boost found; pocketledger_asio lands in session 4")
+    else()
+        message(STATUS "Boost not found; skipping pocketledger_asio")
+    endif()
+endif()
+
+if(BUILD_SQLITE)
+    find_package(SQLite3 QUIET)
+    if(SQLite3_FOUND)
+        message(STATUS "SQLite3 found; pocketledger_sqlite lands in session 3")
+    else()
+        message(STATUS "SQLite3 not found; skipping pocketledger_sqlite")
+    endif()
+endif()
+
+include(CTest)
+
+if(BUILD_TESTS)
+    find_package(GTest QUIET)
+    if(NOT GTest_FOUND)
+        include(FetchContent)
+        set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
+        set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+        set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+        FetchContent_Declare(googletest
+            URL https://github.com/google/googletest/archive/refs/tags/v1.15.2.tar.gz
+            URL_HASH SHA256=7b42b4d6ed48810c5362c265a17faebe90dc2373c885e5216439d37927f02926
+            DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+        )
+        FetchContent_MakeAvailable(googletest)
+    endif()
+
+    add_executable(pocketledger_tests
+        tests/test_concepts.cpp
+        tests/test_core.cpp
+    )
+    target_link_libraries(pocketledger_tests
+        PRIVATE
+            pocketledger_core
+            GTest::gtest_main
+    )
+    if(BUILD_TESTING)
+        include(GoogleTest)
+        gtest_discover_tests(pocketledger_tests)
+    endif()
+endif()
+
+if(BUILD_BENCH)
+    add_executable(pocketledger_bench src/bench/main.cpp)
+    target_link_libraries(pocketledger_bench PRIVATE pocketledger_core)
+endif()
+
+include(GNUInstallDirs)
+install(TARGETS pocketledger_options pocketledger_core
+    EXPORT PocketLedgerTargets
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+)
+install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+install(EXPORT PocketLedgerTargets
+    FILE PocketLedgerTargets.cmake
+    NAMESPACE pocketledger::
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/PocketLedger
+)
