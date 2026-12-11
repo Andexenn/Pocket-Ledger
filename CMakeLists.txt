@@ -82,7 +82,36 @@ target_include_directories(pocketledger_core
 if(BUILD_HTTP)
     find_package(Drogon QUIET)
     if(Drogon_FOUND)
-        message(STATUS "Drogon found; pocketledger_http lands in session 3")
+        add_library(pocketledger_http STATIC
+            src/http/codec.cpp
+            src/http/controllers/api.cpp
+            src/http/envelope.cpp
+            src/http/plugin.cpp
+        )
+        target_link_libraries(pocketledger_http
+            PUBLIC
+                pocketledger_core
+                Drogon::Drogon
+        )
+        target_include_directories(pocketledger_http
+            PUBLIC
+                $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        )
+
+        add_executable(pocketledger_app src/main.cpp)
+        target_link_libraries(pocketledger_app PRIVATE pocketledger_http)
+        set_target_properties(pocketledger_http pocketledger_app PROPERTIES
+            CXX_STANDARD 17
+            CXX_STANDARD_REQUIRED ON
+        )
+        if(NOT MSVC)
+            target_link_options(pocketledger_app PRIVATE
+                "LINKER:--whole-archive"
+                "$<TARGET_FILE:pocketledger_http>"
+                "LINKER:--no-whole-archive"
+            )
+        endif()
+        configure_file(config.json ${CMAKE_CURRENT_BINARY_DIR}/config.json COPYONLY)
     else()
         message(STATUS "Drogon not found; skipping pocketledger_http")
     endif()

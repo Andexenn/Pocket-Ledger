@@ -1,0 +1,23 @@
+{
+  "listeners": [
+    {
+      "address": "127.0.0.1",
+      "port": 8848,
+      "https": false
+    }
+  ],
+  "app": {
+    "threads_num": 4,
+    "enable_server_header": false,
+    "server_header_field": "PocketLedger"
+  },
+  "plugins": [
+    {
+      "name": "pocketledger::LedgerPlugin",
+      "dependencies": [],
+      "config": {
+        "db_path": "pocketledger.db"
+      }
+    }
+  ]
+}
