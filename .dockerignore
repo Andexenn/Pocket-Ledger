@@ -1,0 +1,7 @@
+.git
+.gitignore
+.github
+build
+*.db
+*.db-shm
+*.db-wal

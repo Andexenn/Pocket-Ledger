@@ -525,6 +525,17 @@ cmake --preset asan && cmake --build --preset asan && ctest --preset asan
 sqlite3 pocketledger.db "SELECT * FROM accounts; SELECT * FROM transactions;"
 ```
 
+**Docker**
+
+```bash
+docker build -t pocketledger .
+docker run --rm -p 8848:8848 pocketledger
+curl http://127.0.0.1:8848/api/health
+```
+
+CI chạy đúng các lệnh preset `no-deps` và `asan`, sau đó build Docker image và
+gọi thử route health.
+
 ---
 
 ## 10. Kịch bản demo & tự kiểm tra
