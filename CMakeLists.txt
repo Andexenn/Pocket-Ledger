@@ -62,6 +62,7 @@ endif()
 
 add_library(pocketledger_core STATIC
     src/app/ledger_service.cpp
+    src/core/aggregator.cpp
     src/store/store.cpp
 )
 target_link_libraries(pocketledger_core
@@ -120,6 +121,7 @@ if(BUILD_TESTS)
     endif()
 
     add_executable(pocketledger_tests
+        tests/test_aggregator.cpp
         tests/test_concepts.cpp
         tests/test_core.cpp
     )

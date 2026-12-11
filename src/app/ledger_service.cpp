@@ -1,10 +1,11 @@
 #include "pocketledger/app/ledger_service.hpp"
 
+#include "pocketledger/core/aggregator.hpp"
+
 #include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
-#include <ctime>
 #include <mutex>
 #include <stdexcept>
 #include <string>
@@ -37,25 +38,6 @@ Timestamp nowSeconds() {
     return std::chrono::duration_cast<std::chrono::seconds>(
                now.time_since_epoch())
         .count();
-}
-
-std::string monthKey(Timestamp timestamp) {
-    const std::time_t seconds = static_cast<std::time_t>(timestamp);
-    std::tm broken_down{};
-#if defined(_WIN32)
-    if (gmtime_s(&broken_down, &seconds) != 0) {
-        return "unknown";
-    }
-#else
-    if (gmtime_r(&seconds, &broken_down) == nullptr) {
-        return "unknown";
-    }
-#endif
-    char buffer[8] = {};
-    if (std::strftime(buffer, sizeof(buffer), "%Y-%m", &broken_down) == 0) {
-        return "unknown";
-    }
-    return buffer;
 }
 
 bool matches(const Transaction& transaction, const TransactionFilter& filter) {
@@ -234,21 +216,7 @@ Result<Transfer> LedgerService::transfer(const AccountId& from,
 
 Summary LedgerService::summary(GroupBy by) const {
     std::shared_lock lock{mu_};
-    Summary summary;
-
-    for (const auto& transaction : transactions_->all()) {
-        if (transaction.amount > Money{}) {
-            summary.income += transaction.amount;
-        } else if (transaction.amount < Money{}) {
-            summary.expense -= transaction.amount;
-        }
-
-        const std::string key = by == GroupBy::Month
-                                    ? monthKey(transaction.timestamp)
-                                    : transaction.category;
-        summary.groups[key] += transaction.amount;
-    }
-    return summary;
+    return Aggregator::aggregate(transactions_->all(), by);
 }
 
 }  // namespace pocketledger

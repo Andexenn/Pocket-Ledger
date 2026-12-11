@@ -10,9 +10,9 @@ No frontend. No Chart.js. No CORS. No one-endpoint-per-lab.
 
 ## State
 
-Issues #1 and #2 are implemented: CMake/presets, `domain`, `store` with
-`InstrumentedStore`, `LedgerService`, the GoogleTest suite, and
-`pocketledger_bench`'s stable header. The HTTP, SQLite, and Asio adapters are
+Issues #1-#3 are implemented: CMake/presets, `domain`, `store` with
+`InstrumentedStore`, `LedgerService`, `Aggregator`, the GoogleTest suite, and
+the map-vs-unordered benchmark row. The HTTP, SQLite, and Asio adapters are
 specified in README §3 but are not implemented yet. `src/` exists; keep it
 matching the structure in README §11.
 
