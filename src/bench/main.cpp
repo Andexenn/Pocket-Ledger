@@ -9,6 +9,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "pocketledger/core/transaction_index.hpp"
 #include "pocketledger/domain/types.hpp"
 
 namespace {
@@ -29,14 +30,11 @@ double bestMicros(Fn&& fn, int repeats = 3) {
     double best = std::numeric_limits<double>::max();
     for (int run = 0; run < repeats; ++run) {
         const auto start = std::chrono::steady_clock::now();
-        const auto groups = fn();
+        fn();
         const auto finish = std::chrono::steady_clock::now();
         const double elapsed =
             std::chrono::duration<double, std::micro>(finish - start).count();
         best = std::min(best, elapsed);
-        if (groups.empty()) {
-            return best;
-        }
     }
     return best;
 }
@@ -44,7 +42,7 @@ double bestMicros(Fn&& fn, int repeats = 3) {
 void printRow(const std::string& concept, const std::string& operations,
               double value, const std::string& unit) {
     std::cout << std::left << std::setw(32) << concept << std::right
-              << std::setw(20) << operations << std::setw(12) << std::fixed
+              << std::setw(26) << operations << std::setw(12) << std::fixed
               << std::setprecision(1) << value << "  " << unit << '\n';
 }
 
@@ -53,14 +51,14 @@ void printRow(const std::string& concept, const std::string& operations,
 int main() {
     std::cout << "PocketLedger benchmark\n";
     std::cout << std::left << std::setw(32) << "concept" << std::right
-              << std::setw(20) << "operations" << std::setw(12) << "value"
+              << std::setw(26) << "operations" << std::setw(12) << "value"
               << "  unit\n";
-    std::cout << std::string(32, '-') << ' ' << std::string(20, '-') << ' '
+    std::cout << std::string(32, '-') << ' ' << std::string(26, '-') << ' '
               << std::string(12, '-') << "  " << std::string(8, '-') << '\n';
 
     const std::vector<std::string> categories{
-        "food",   "travel", "salary", "rent",      "utilities", "books",
-        "coffee", "transport", "health", "gifts", "savings", "misc",
+        "food",      "travel", "salary", "rent",  "utilities", "books",
+        "coffee",    "transport", "health", "gifts", "savings", "misc",
     };
 
     constexpr std::size_t kTransactions = 100000;
@@ -78,19 +76,50 @@ int main() {
         });
     }
 
-    const double mapMicros = bestMicros([&transactions] {
-        return groupByCategory<std::map<std::string, Money>>(transactions);
+    volatile std::size_t checksum = 0;
+    const double mapMicros = bestMicros([&transactions, &checksum] {
+        const auto groups =
+            groupByCategory<std::map<std::string, Money>>(transactions);
+        checksum += groups.size();
     });
-    const double unorderedMicros = bestMicros([&transactions] {
-        return groupByCategory<std::unordered_map<std::string, Money>>(
-            transactions);
+    const double unorderedMicros = bestMicros([&transactions, &checksum] {
+        const auto groups =
+            groupByCategory<std::unordered_map<std::string, Money>>(
+                transactions);
+        checksum += groups.size();
     });
 
-    printRow("map vs unordered_map", "map / " + std::to_string(kTransactions) +
-                                         " tx",
-             mapMicros, "us");
+    const double insertMicros = bestMicros([&transactions, &checksum] {
+        TransactionIndex index(262144);
+        for (const auto& transaction : transactions) {
+            index.add(transaction);
+        }
+        checksum += index.size();
+    });
+
+    TransactionIndex index(262144);
+    for (const auto& transaction : transactions) {
+        index.add(transaction);
+    }
+    const double findMicros = bestMicros([&transactions, &index, &checksum] {
+        std::size_t found = 0;
+        for (const auto& transaction : transactions) {
+            if (index.get(transaction.id)) {
+                ++found;
+            }
+        }
+        checksum += found;
+    });
+
+    printRow("map vs unordered_map",
+             "map / " + std::to_string(kTransactions) + " tx", mapMicros, "us");
     printRow("map vs unordered_map",
              "unordered_map / " + std::to_string(kTransactions) + " tx",
              unorderedMicros, "us");
+    printRow("hash insert",
+             std::to_string(kTransactions) + " inserts", insertMicros, "us");
+    printRow("hash find", std::to_string(kTransactions) + " finds", findMicros,
+             "us");
+    std::cout << "checksum " << checksum << '\n';
     return 0;
 }
