@@ -10,10 +10,11 @@ No frontend. No Chart.js. No CORS. No one-endpoint-per-lab.
 
 ## State
 
-Docs-only until the task asks to implement. There is no `src/` yet.
-`pocketledger_core`, `pocketledger_tests` and `pocketledger_bench` are the first
-implementation slice; `pocketledger_http` and `pocketledger_asio` are specified
-in README §3.2/§3.3 and are built only when their dependency is present.
+Issues #1 and #2 are implemented: CMake/presets, `domain`, `store` with
+`InstrumentedStore`, `LedgerService`, the GoogleTest suite, and
+`pocketledger_bench`'s stable header. The HTTP, SQLite, and Asio adapters are
+specified in README §3 but are not implemented yet. `src/` exists; keep it
+matching the structure in README §11.
 
 ## Gate
 
@@ -40,6 +41,8 @@ row in `pocketledger_bench` (or an explicit note that it has no metric).
   No global `include_directories` / `link_libraries`.
 - Optional deps: `find_package(... QUIET)`. If missing, print `STATUS` and skip
   the target. A missing optional dep never triggers `FATAL_ERROR`.
+- Tests use GoogleTest, test-only. CMake prefers a system `GTest` and falls back
+  to FetchContent v1.15.2; core never links or includes it.
 - One concept, one module, one test. No test, no merge.
 - Sanitizers: ASan/UBSan for core and tests, TSan for the concurrency module.
 
