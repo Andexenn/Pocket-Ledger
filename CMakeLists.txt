@@ -214,6 +214,18 @@ if(BUILD_BENCH)
     target_link_libraries(pocketledger_bench PRIVATE pocketledger_core)
 endif()
 
+if(BUILD_TESTS)
+    add_executable(pocketledger_gdb_demo debug/gdb_demo.cpp)
+    target_link_libraries(pocketledger_gdb_demo PRIVATE pocketledger_core)
+    if(NOT MSVC)
+        target_compile_options(pocketledger_gdb_demo PRIVATE -g)
+    endif()
+    if(BUILD_TESTING)
+        add_test(NAME pocketledger_gdb_clean
+                 COMMAND pocketledger_gdb_demo --clean)
+    endif()
+endif()
+
 include(GNUInstallDirs)
 install(TARGETS pocketledger_options pocketledger_core
     EXPORT PocketLedgerTargets

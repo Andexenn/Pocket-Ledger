@@ -10,10 +10,10 @@ No frontend. No Chart.js. No CORS. No one-endpoint-per-lab.
 
 ## State
 
-Issues #1-#13 are implemented: core concepts, benchmark table, HTTP API, SIP
-parser/state machine, Boost.Asio TCP/UDP server, and all ten SIP acceptance
-scripts. The SQLite adapter is specified in README §3 but is not implemented
-yet.
+Issues #1-#14 are implemented: core concepts, benchmark table, HTTP API, SIP
+parser/state machine, Boost.Asio TCP/UDP server, all ten SIP scripts, and the
+GDB practice target with a real transcript. The SQLite adapter is specified in
+README §3 but is not implemented yet.
 
 ## Gate
 
